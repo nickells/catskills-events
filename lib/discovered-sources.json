@@ -588,6 +588,14 @@
       "foundVia": "@subversivebeer"
     },
     {
+      "name": "millbrookfirerescue.org",
+      "url": "https://millbrookfirerescue.org/",
+      "calendar": "tribe",
+      "town": "Millbrook",
+      "addedAt": "2026-12-03",
+      "foundVia": "event link"
+    },
+    {
       "name": "olana.org",
       "url": "https://olana.org/programs-events",
       "calendar": "jsonld",
