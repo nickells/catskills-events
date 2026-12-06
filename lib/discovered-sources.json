@@ -627,6 +627,15 @@
       "foundVia": "@sullivancatskills"
     },
     {
+      "name": "Time & Space Limited",
+      "url": "https://timeandspace.org/events/yoga",
+      "calendar": "jsonld",
+      "venue": "Time & Space Limited",
+      "town": "Hudson",
+      "addedAt": "2026-12-06",
+      "foundVia": "@tsl_hudson"
+    },
+    {
       "name": "ucitalianamericanfoundation.org",
       "url": "https://ucitalianamericanfoundation.org/",
       "calendar": "tribe",
