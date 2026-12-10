@@ -1616,27 +1616,53 @@
       });
     }
 
-    function classifyTime(event) {
-      if (!event.date) return 'month';
+    // Today's bucket boundaries, worked out once a day rather than per event per render:
+    // scrubbing the distance re-buckets every event each frame, and on a phone the Date
+    // building alone cost ~20ms a frame.
+    let dayBounds = null;
+    function currentDayBounds() {
+      if (dayBounds && Date.now() < dayBounds.nextMidnight) return dayBounds;
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const d = new Date(event.date + 'T00:00:00');
-
-      if (d < today) return 'past';
-      if (d.getTime() === today.getTime()) return 'tonight';
-
       const endOfWeek = new Date(today);
       endOfWeek.setDate(today.getDate() + (7 - today.getDay()));
-      if (d <= endOfWeek) return 'week';
-
       const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-      if (d <= endOfMonth) return 'month';
+      const nextMidnight = new Date(today);
+      nextMidnight.setDate(today.getDate() + 1);
+      dayBounds = {
+        today: today.getTime(), endOfWeek: endOfWeek.getTime(), endOfMonth: endOfMonth.getTime(),
+        nextMidnight: nextMidnight.getTime(),
+      };
+      return dayBounds;
+    }
 
+    // An event's bucket only changes at midnight, so it's kept on the event until then.
+    function classifyTime(event) {
+      const bounds = currentDayBounds();
+      if (event._bucketDay === bounds.today) return event._bucket;
+      event._bucket = bucketFor(event, bounds);
+      event._bucketDay = bounds.today;
+      return event._bucket;
+    }
+
+    function bucketFor(event, { today, endOfWeek, endOfMonth }) {
+      if (!event.date) return 'month';
+      const d = new Date(event.date + 'T00:00:00').getTime();
+      if (d < today) return 'past';
+      if (d === today) return 'tonight';
+      if (d <= endOfWeek) return 'week';
+      if (d <= endOfMonth) return 'month';
       return 'later';
     }
 
+    // parseTime runs a couple of regexes; the list sort calls it for every comparison.
+    function eventStart(event) {
+      if (event._start === undefined) event._start = parseTime(event.time);
+      return event._start;
+    }
+
     function hasStarted(event) {
-      const start = parseTime(event.time);
+      const start = eventStart(event);
       if (start === 9999) return false;
       const now = new Date();
       return start < now.getHours() * 60 + now.getMinutes();
@@ -1704,10 +1730,18 @@
     function render() {
       scheduleUrlSync();
       paintSlider();
-      const filtered = allEvents.filter(e => matchesFilters(e));
-      // Tonight's events that would show but have already started, hidden or not.
-      const startedTonight = allEvents.filter(e =>
-        classifyTime(e) === 'tonight' && hasStarted(e) && matchesFilters(e, { ignoreStarted: true })).length;
+      // One pass for both: what shows, and how many of tonight's would show but have already
+      // started, hidden or not.
+      const filtered = [];
+      let startedTonight = 0;
+      for (const e of allEvents) {
+        if (!matchesFilters(e, { ignoreStarted: true })) continue;
+        if (classifyTime(e) === 'tonight' && hasStarted(e)) {
+          startedTonight++;
+          if (hideStarted) continue;
+        }
+        filtered.push(e);
+      }
       const container = document.getElementById('events');
       document.getElementById('stats').innerHTML = statsLine(filtered.length);
 
@@ -1740,7 +1774,7 @@
         const keepTonight = bucket === 'tonight' && hideStarted && startedTonight;
         if (!events.length && !keepTonight) continue;
 
-        events.sort((a, b) => (a.date || '').localeCompare(b.date || '') || parseTime(a.time) - parseTime(b.time));
+        events.sort((a, b) => (a.date || '').localeCompare(b.date || '') || eventStart(a) - eventStart(b));
 
         // Hiding what's already started only applies to today, so its toggle sits on Tonight.
         const toggle = bucket === 'tonight' && startedTonight
