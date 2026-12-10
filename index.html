@@ -808,7 +808,9 @@
       cursor: pointer;
     }
     .clear-filters:hover, .jump-filters:hover, .started-toggle:hover { border-color: var(--text); }
-    .started-toggle { margin-left: auto; }
+    /* Centered rather than baseline-aligned like the rest of the header: on the baseline the
+       button hangs below the text and makes Tonight's row taller than the others. */
+    .started-toggle { margin-left: auto; align-self: center; }
     .started-toggle[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
 
     /* List / Calendar: one outlined control, the current view filled in. */
