@@ -1755,9 +1755,31 @@
       if (currentView() === 'calendar') {
         renderCalendar(filtered, container);
       } else {
+        // Back up at the top of the list, only the first batch needs to be on the page again.
+        if (container.getBoundingClientRect().top >= 0) listLimit = LIST_BATCH;
+        lastList = { filtered, startedTonight };
         renderList(filtered, container, startedTonight);
       }
     }
+
+    // The list only holds the cards you've scrolled to, plus a batch ahead. Safari is slow to add
+    // and remove cards, and scrubbing the distance with all ~1,000 on the page cost up to 2s a step;
+    // this way a step only touches the first screens of cards. More are added as the sentinel at
+    // the end comes within GROW_AHEAD_PX of the screen.
+    const LIST_BATCH = 40; // cards per batch: about four phone screens
+    const GROW_AHEAD_PX = 800; // start adding the next batch this far before the end scrolls into view
+    let listLimit = LIST_BATCH;
+    let lastList = null; // the last list render's input, so growing can repeat it with more cards
+    const listSentinel = document.createElement('div');
+    const growObserver = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || !lastList || currentView() === 'calendar') return;
+      listLimit += LIST_BATCH;
+      renderList(lastList.filtered, document.getElementById('events'), lastList.startedTonight);
+      // Observing again reports the sentinel afresh, so a screen it's still on keeps growing.
+      growObserver.unobserve(listSentinel);
+      growObserver.observe(listSentinel);
+    }, { rootMargin: `0px 0px ${GROW_AHEAD_PX}px 0px` });
+    growObserver.observe(listSentinel);
 
     function renderList(filtered, container, startedTonight = 0) {
       const bucketOrder = ['tonight', 'week', 'month', 'later'];
@@ -1770,7 +1792,9 @@
       }
 
       const list = [];
+      let cards = 0;
       for (const bucket of bucketOrder) {
+        if (cards >= listLimit) break;
         const events = grouped[bucket] || [];
         // Tonight stays when everything started was hidden, so its toggle can bring it back.
         const keepTonight = bucket === 'tonight' && hideStarted && startedTonight;
@@ -1786,10 +1810,13 @@
 
         const showMonth = bucket === 'month' || bucket === 'later';
         for (const e of events) {
+          if (cards >= listLimit) break;
           list.push(cardFor(e, showMonth));
+          cards++;
         }
       }
 
+      if (cards < filtered.length) list.push(listSentinel);
       patchChildren(container, list);
     }
 
