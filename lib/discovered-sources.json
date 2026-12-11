@@ -529,6 +529,14 @@
   ],
   "calendars": [
     {
+      "name": "athensculturalcenter.org",
+      "url": "http://athensculturalcenter.org/whats-on",
+      "calendar": "squarespace",
+      "town": "Athens",
+      "addedAt": "2026-12-11",
+      "foundVia": "@athensculturalcenter"
+    },
+    {
       "name": "Stissing Center",
       "url": "http://thestissingcenter.org/events-list",
       "calendar": "squarespace",
